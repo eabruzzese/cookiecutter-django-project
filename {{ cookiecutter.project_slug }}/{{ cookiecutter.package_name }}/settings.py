@@ -415,8 +415,9 @@ CELERY_WORKER_MAX_MEMORY_PER_CHILD = env.int(
 )
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 
-# Allow the debug toolbar to be toggled with an environment variable.
-DEBUG_TOOLBAR_ENABLED = env("DEBUG_TOOLBAR_ENABLED", default=DEBUG)
+# Allow the debug toolbar to be toggled with an environment variable. It never
+# shows unless DEBUG is also on, since it exposes settings and SQL.
+DEBUG_TOOLBAR_ENABLED = DEBUG and env.bool("DEBUG_TOOLBAR_ENABLED", default=True)
 DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": lambda _: DEBUG_TOOLBAR_ENABLED}
 
 # Constance
@@ -467,9 +468,6 @@ MFA_WEBAUTHN_ALLOW_INSECURE_ORIGIN = env.bool(
     "MFA_WEBAUTHN_ALLOW_INSECURE_ORIGIN",
     default=DEBUG,
 )
-MFA_FORMS = {
-    "activate_totp": "{{ cookiecutter.package_name }}.accounts.forms.ActivateTOTPForm",
-}
 
 # ReCAPTCHA
 # https://github.com/torchbox/django-recaptcha
