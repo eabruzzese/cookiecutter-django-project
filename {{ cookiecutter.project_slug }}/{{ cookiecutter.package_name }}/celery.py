@@ -1,11 +1,12 @@
 import os
-from typing import TYPE_CHECKING
 
 from django.conf import settings
 from tenant_schemas_celery.app import CeleryApp as TenantAwareCeleryApp
+lazy from celery import Task
 
-if TYPE_CHECKING:
-    from celery import Task
+# Lazy, because django_tenants.utils reads settings at import time, before the
+# worker has configured Django.
+lazy from django_tenants.utils import get_current_schema_name
 
 # Set the default Django settings module for the 'celery' program.
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "{{ cookiecutter.package_name }}.settings")
@@ -25,15 +26,11 @@ app.autodiscover_tasks(lambda: settings.INSTALLED_APPS)
 
 
 @app.task(bind=True)
-def debug_task(task: "Task") -> None:
+def debug_task(task: Task) -> None:
     """A task for debugging requests to the celery workers.
 
     We define it here -- as close to the initialization logic as possible -- in
     case we're debugging issues with the initialization process or configuration
     (e.g. autodiscovery or import issues).
     """
-    # Imported here because django_tenants.utils reads settings at import time,
-    # before the worker has configured Django.
-    from django_tenants.utils import get_current_schema_name
-
     print(f"[{get_current_schema_name()}] Request: {task.request!r}")

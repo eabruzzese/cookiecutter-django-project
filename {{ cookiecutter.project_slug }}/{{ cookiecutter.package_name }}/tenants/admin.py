@@ -1,14 +1,10 @@
-from typing import TYPE_CHECKING
-
 from django.contrib import admin
 from django_tenants.admin import TenantAdminMixin
+lazy from django.db.models import QuerySet
+lazy from django.http import HttpRequest
 
 from {{ cookiecutter.package_name }}.accounts.models import User
 from {{ cookiecutter.package_name }}.tenants.models import Domain, Tenant
-
-if TYPE_CHECKING:
-    from django.db.models import QuerySet
-    from django.http import HttpRequest
 
 
 class DomainInline(admin.TabularInline):
@@ -31,12 +27,12 @@ class TenantAdmin(TenantAdminMixin, admin.ModelAdmin):
 
     inlines = (DomainInline,)
 
-    def has_module_permission(self, request: "HttpRequest") -> bool:
+    def has_module_permission(self, request: HttpRequest) -> bool:
         """Only show the Tenant model to superusers."""
         user = request.user
         return isinstance(user, User) and user.is_active and user.is_superuser
 
-    def get_queryset(self, request: "HttpRequest") -> "QuerySet[Tenant]":
+    def get_queryset(self, request: HttpRequest) -> QuerySet[Tenant]:
         """Get the queryset for the Tenant model."""
         return super().get_queryset(request).prefetch_related("domains")
 

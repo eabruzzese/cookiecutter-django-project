@@ -1,16 +1,14 @@
-from collections.abc import Callable
-from typing import TYPE_CHECKING, cast
+from typing import cast
+lazy from collections.abc import Callable
 
 from allauth.mfa.utils import is_mfa_enabled
 from django.conf import settings
 from django.shortcuts import redirect
 from django.urls import resolve
 from django.utils import timezone
+lazy from django.http import HttpRequest, HttpResponse
 
-if TYPE_CHECKING:
-    from django.http import HttpRequest, HttpResponse
-
-    from .models import User
+lazy from .models import User
 
 
 class Enforce2FAMiddleware:
@@ -21,10 +19,10 @@ class Enforce2FAMiddleware:
     # authenticator setup) must stay reachable, or users can never comply.
     EXEMPT_URL_NAME_PREFIXES = ("account_", "mfa_")
 
-    def __init__(self, get_response: Callable[["HttpRequest"], "HttpResponse"]) -> None:
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
-    def __call__(self, request: "HttpRequest") -> "HttpResponse":
+    def __call__(self, request: HttpRequest) -> HttpResponse:
         """Return True if the user is required to use 2-factor auth."""
         # Skip this middleware if MFA is disabled.
         if not settings.MFA_ENABLED:
@@ -51,10 +49,10 @@ class Enforce2FAMiddleware:
 class TimeZoneMiddleware:
     """A middleware to set the active time zone based on user settings."""
 
-    def __init__(self, get_response: Callable[["HttpRequest"], "HttpResponse"]) -> None:
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
-    def __call__(self, request: "HttpRequest") -> "HttpResponse":
+    def __call__(self, request: HttpRequest) -> HttpResponse:
         """Activate the appropriate time zone for the user.
 
         If the user is anonymous, deactivate the timezone and use the default.

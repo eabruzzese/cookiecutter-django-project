@@ -2,8 +2,8 @@ import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
-from pytest_django import Settings
-from pytest_mock import MockerFixture
+lazy from pytest_django import Settings
+lazy from pytest_mock import MockerFixture
 
 from .middleware import Enforce2FAMiddleware
 from .models import User
