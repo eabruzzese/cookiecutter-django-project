@@ -420,14 +420,14 @@ DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": lambda _: DEBUG_TOOLBAR_ENABLED
 # https://django-constance.readthedocs.io/en/latest/
 CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
 CONSTANCE_DATABASE_CACHE_BACKEND = "default"
-CONSTANCE_CONFIG: dict[str, tuple] = {
+CONSTANCE_CONFIG: dict[str, tuple[object, ...]] = {
     "ACCOUNTS_REGISTRATION_OPEN": (
         env.bool("ACCOUNTS_REGISTRATION_OPEN", default=False),
         "Allow registration of new user accounts",
         bool,
     ),
 }
-CONSTANCE_CONFIG_FIELDSETS: dict[str, tuple] = {}
+CONSTANCE_CONFIG_FIELDSETS: dict[str, tuple[object, ...]] = {}
 
 # Allauth
 # https://django-allauth.readthedocs.io/en/latest/configuration.html

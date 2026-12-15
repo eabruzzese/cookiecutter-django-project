@@ -26,7 +26,7 @@ app.autodiscover_tasks(lambda: settings.INSTALLED_APPS)
 
 
 @app.task(bind=True)
-def debug_task(task: Task) -> None:
+def debug_task(task: Task[[], None]) -> None:
     """A task for debugging requests to the celery workers.
 
     We define it here -- as close to the initialization logic as possible -- in

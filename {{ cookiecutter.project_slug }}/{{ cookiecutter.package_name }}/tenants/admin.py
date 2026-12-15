@@ -1,3 +1,5 @@
+from typing import override
+
 from django.contrib import admin
 from django_tenants.admin import TenantAdminMixin
 lazy from django.db.models import QuerySet
@@ -7,7 +9,7 @@ from {{ cookiecutter.package_name }}.accounts.models import User
 from {{ cookiecutter.package_name }}.tenants.models import Domain, Tenant
 
 
-class DomainInline(admin.TabularInline):
+class DomainInline(admin.TabularInline[Domain, Tenant]):
     """An inline admin class for the Domain model."""
 
     model = Domain
@@ -15,7 +17,7 @@ class DomainInline(admin.TabularInline):
 
 
 @admin.register(Tenant)
-class TenantAdmin(TenantAdminMixin, admin.ModelAdmin):
+class TenantAdmin(TenantAdminMixin, admin.ModelAdmin[Tenant]):
     """An admin class for the Tenant model.
 
     Tenants are managed by superusers from the public schema; off it, the mixin
@@ -27,11 +29,13 @@ class TenantAdmin(TenantAdminMixin, admin.ModelAdmin):
 
     inlines = (DomainInline,)
 
+    @override
     def has_module_permission(self, request: HttpRequest) -> bool:
         """Only show the Tenant model to superusers."""
         user = request.user
         return isinstance(user, User) and user.is_active and user.is_superuser
 
+    @override
     def get_queryset(self, request: HttpRequest) -> QuerySet[Tenant]:
         """Get the queryset for the Tenant model."""
         return super().get_queryset(request).prefetch_related("domains")

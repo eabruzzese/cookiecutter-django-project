@@ -71,8 +71,24 @@ module-root = ""
 django-celery-beat = { git = "https://github.com/celery/django-celery-beat", rev = "74f37249184dbcafe1435acb8eb17ec82854bde7" }
 
 [tool.basedpyright]
-exclude = ["**/__pycache__", ".venv/**"]
-typeCheckingMode = "standard"
+# Relax the rules in recommended mode that can't be satisfied without casts or
+# hand-written types, since Django settings and several dependencies are
+# untyped, or that conflict with Django idioms (bare class attributes for model
+# fields, admin options, and reverse relations) and formatter output (implicitly
+# concatenated strings).
+exclude = ["**/__pycache__", "**/migrations/**", ".venv/**"]
+reportAny = false
+reportImplicitStringConcatenation = false
+reportMissingTypeStubs = false
+reportUnannotatedClassAttribute = false
+reportUninitializedInstanceVariable = false
+reportUnknownArgumentType = false
+reportUnknownLambdaType = false
+reportUnknownMemberType = false
+reportUnknownParameterType = false
+reportUnknownVariableType = false
+reportUnusedCallResult = false
+typeCheckingMode = "recommended"
 
 [tool.pytest]
 DJANGO_SETTINGS_MODULE = "{{ cookiecutter.package_name }}.settings"
