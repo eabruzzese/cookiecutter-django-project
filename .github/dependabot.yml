@@ -3,12 +3,17 @@
 #   -> https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 version: 2
 updates:
-  - package-ecosystem: "pip"
+  - package-ecosystem: "uv"
     directory: "/{{ cookiecutter.project_slug }}"
     schedule:
       interval: "daily"
     open-pull-requests-limit: 25
   - package-ecosystem: "docker"
+    directory: "/{{ cookiecutter.project_slug }}"
+    schedule:
+      interval: "daily"
+    open-pull-requests-limit: 25
+  - package-ecosystem: "docker-compose"
     directory: "/{{ cookiecutter.project_slug }}"
     schedule:
       interval: "daily"

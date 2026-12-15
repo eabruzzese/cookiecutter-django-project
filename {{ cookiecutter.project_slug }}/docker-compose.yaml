@@ -168,7 +168,7 @@ services:
   #
   postgres:
     <<: *defaults
-    image: postgres:latest
+    image: postgres:18.7
     environment:
       PGUSER: postgres
       POSTGRES_PASSWORD: development-only
@@ -189,7 +189,7 @@ services:
   #
   pgadmin4:
     <<: *defaults
-    image: dpage/pgadmin4:latest
+    image: dpage/pgadmin4:9.20
     entrypoint: |
       /bin/sh -c "
       # Generate a pgpass file for storing the development password.
@@ -214,16 +214,17 @@ services:
   ##
   # redis
   #
-  # A Redis key-value store container to act as the application cache.
+  # A Valkey (BSD-licensed, Redis-compatible) key-value store to act as the
+  # application cache and Celery broker.
   #
   redis:
     <<: *defaults
-    image: redis:latest
-    command: --appendonly yes
+    image: valkey/valkey:9.2.2-alpine
+    command: valkey-server --appendonly yes
     volumes:
       - redis:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 1s
       timeout: 5s
       retries: 30
@@ -235,7 +236,7 @@ services:
   #
   flower:
     <<: *defaults
-    image: mher/flower:latest
+    image: mher/flower:2.2.0
     command: celery --broker=redis://redis:6379/1 flower --port=8888
     depends_on:
       redis:
@@ -252,7 +253,7 @@ services:
   #
   redis-commander:
     <<: *defaults
-    image: ghcr.io/joeferner/redis-commander:latest
+    image: ghcr.io/joeferner/redis-commander:1.0.0
     depends_on:
       redis:
         condition: service_healthy
@@ -271,7 +272,7 @@ services:
   #
   mailpit:
     <<: *defaults
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.35.1
     volumes:
       - mailpit:/data
     ports:
@@ -285,11 +286,14 @@ services:
   ##
   # rustfs
   #
-  # A rustfs container to act as a mock S3 provider in local development.
+  # An S3-compatible store standing in for S3 in local development.
+  #
+  # The console is on http://localhost:9001, with development-only for both
+  # credentials.
   #
   rustfs:
-    image: rustfs/rustfs:latest
-    restart: unless-stopped
+    <<: *defaults
+    image: rustfs/rustfs:1.0.7
     volumes:
       - rustfs:/data
     ports:
@@ -299,23 +303,17 @@ services:
       RUSTFS_ADDRESS: 0.0.0.0:9000
       RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
       RUSTFS_CONSOLE_ENABLE: true
-      RUSTFS_EXTERNAL_ADDRESS: :9000
       RUSTFS_CORS_ALLOWED_ORIGINS: "*"
       RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
       RUSTFS_ACCESS_KEY: development-only
       RUSTFS_SECRET_KEY: development-only
       RUSTFS_OBS_LOG_STDOUT_ENABLED: true
-      RUSTFS_OBS_LOG_STDOUT_LEVEL: info
+      RUSTFS_OBS_LOGGER_LEVEL: info
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "curl -f http://localhost:9000/health && curl -f http://localhost:9001/rustfs/console/health"
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   ##
   # rustfs-bucket
