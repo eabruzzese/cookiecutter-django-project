@@ -1,33 +1,28 @@
-from collections.abc import Callable
-from typing import TYPE_CHECKING, cast
+from typing import cast
+lazy from collections.abc import Callable
 
 from allauth.mfa.utils import is_mfa_enabled
 from django.conf import settings
 from django.shortcuts import redirect
-from django.urls import resolve, reverse
+from django.urls import resolve
 from django.utils import timezone
+lazy from django.http import HttpRequest, HttpResponse
 
-if TYPE_CHECKING:
-    from django.http import HttpRequest, HttpResponse
-
-    from .models import User
+lazy from .models import User
 
 
 class Enforce2FAMiddleware:
     """A middleware for enforcing the use of 2-factor authentication."""
 
     MFA_SETUP_URL_NAME = "mfa_activate_totp"
-    EXEMPT_URL_NAMES = (
-        MFA_SETUP_URL_NAME,
-        "mfa_reauthenticate",
-        "account_reauthenticate",
-        "mfa_reauthenticate_webauthn",
-    )
+    # The account and MFA flows (login, reauthentication, email verification,
+    # authenticator setup) must stay reachable, or users can never comply.
+    EXEMPT_URL_NAME_PREFIXES = ("account_", "mfa_")
 
-    def __init__(self, get_response: Callable[["HttpRequest"], "HttpResponse"]) -> None:
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
-    def __call__(self, request: "HttpRequest") -> "HttpResponse":
+    def __call__(self, request: HttpRequest) -> HttpResponse:
         """Return True if the user is required to use 2-factor auth."""
         # Skip this middleware if MFA is disabled.
         if not settings.MFA_ENABLED:
@@ -39,8 +34,8 @@ class Enforce2FAMiddleware:
 
         # Skip the middleware for exempted URLs (mostly to prevent infinite
         # redirects).
-        destination_url_name = resolve(request.path).url_name
-        if destination_url_name in self.EXEMPT_URL_NAMES:
+        destination_url_name = resolve(request.path_info).url_name or ""
+        if destination_url_name.startswith(self.EXEMPT_URL_NAME_PREFIXES):
             return self.get_response(request)
 
         # Skip the middleware for users that already have 2FA enabled.
@@ -48,18 +43,16 @@ class Enforce2FAMiddleware:
         if is_mfa_enabled(user) or not user.require_2fa:
             return self.get_response(request)
 
-        mfa_setup_url = f"{reverse(self.MFA_SETUP_URL_NAME)}?next={request.path}"
-
-        return redirect(mfa_setup_url)
+        return redirect(self.MFA_SETUP_URL_NAME)
 
 
 class TimeZoneMiddleware:
     """A middleware to set the active time zone based on user settings."""
 
-    def __init__(self, get_response: Callable[["HttpRequest"], "HttpResponse"]) -> None:
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
-    def __call__(self, request: "HttpRequest") -> "HttpResponse":
+    def __call__(self, request: HttpRequest) -> HttpResponse:
         """Activate the appropriate time zone for the user.
 
         If the user is anonymous, deactivate the timezone and use the default.

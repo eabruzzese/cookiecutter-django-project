@@ -3,46 +3,57 @@
 # Configuration file for `prek`, a git hook framework written in Rust.
 # See https://prek.j178.dev for more information.
 
-default_language_version = {python = "python3.13"}
+default_language_version = {python = "python3.15"}
+
+# Hooks implemented natively by prek (no clone or interpreter required).
+# See https://prek.j178.dev/reference/built-in-hooks/
+[[repos]]
+repo = "builtin"
+hooks = [
+  {id = "mixed-line-ending", args = ["--fix=lf"], exclude_types = ["batch"]},
+  {id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], exclude_types = ["svg"]},
+  {id = "end-of-file-fixer", exclude_types = ["svg"]},
+  {id = "fix-byte-order-marker"},
+  {id = "check-json", exclude = ".vscode/settings.json"},
+  {id = "check-added-large-files"},
+  {id = "check-case-conflict"},
+  {id = "check-executables-have-shebangs"},
+  {id = "check-merge-conflict"},
+  {id = "check-toml"},
+  {id = "check-yaml", args = ["--allow-multiple-documents"]},
+  {id = "detect-private-key"}
+]
 
 [[repos]]
 repo = "https://github.com/pre-commit/pre-commit-hooks"
 rev = "v6.0.0"
 hooks = [
-  {id = "mixed-line-ending", args = ["--fix=lf"], exclude_types = ["batch"]},
-  {id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], exclude_types = ["svg"]},
-  {id = "end-of-file-fixer", exclude_types = ["svg"]},
-  {id = "fix-byte-order-marker"}
+  {id = "name-tests-test", args = ["--django"], exclude = "tests/(factories|fixtures)"},
+  {id = "check-ast"},
+  {id = "check-builtin-literals"},
+  {id = "check-docstring-first"},
+  {id = "debug-statements"}
 ]
 
 [[repos]]
 repo = "https://github.com/adamchainz/django-upgrade"
-rev = "1.30.0"
+rev = "1.33.0"
 hooks = [
   {id = "django-upgrade"}
 ]
 
 [[repos]]
 repo = "https://github.com/pappasam/toml-sort"
-rev = "v0.24.4"
+rev = "v0.26.0"
 hooks = [
-  {
-    id = "toml-sort",
-    args = ["--all", "--in-place"],
-    exclude = """\
-      (?x)^(
-        uv.lock|
-        prek.toml
-      )$\
-    """
-  }
+  {id = "toml-sort", args = ["--all", "--in-place"], exclude = '^(prek\.toml|uv\.lock)$'}
 ]
 
 [[repos]]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
-rev = "v0.15.13"
+rev = "v0.17.7"
 hooks = [
-  {id = "ruff", args = ["--fix"]},
+  {id = "ruff-check", args = ["--fix"]},
   {id = "ruff-format"}
 ]
 
@@ -57,37 +68,19 @@ hooks = [
 repo = "https://github.com/shellcheck-py/shellcheck-py"
 rev = "v0.11.0.1"
 hooks = [
+  {id = "shellcheck", args = ["--external-sources", "--exclude=SC1091"]}
+]
+
+[[repos]]
+repo = "local"
+hooks = [
   {
-    id = "shellcheck",
-    args = [
-      "--external-sources",
-      "--exclude=SC1091"
-    ]
+    id = "basedpyright",
+    name = "basedpyright",
+    entry = "uv run --frozen basedpyright",
+    language = "system",
+    types_or = ["python", "pyi"],
+    pass_filenames = false,
+    require_serial = true
   }
-]
-
-[[repos]]
-repo = "https://github.com/pre-commit/pre-commit-hooks"
-rev = "v6.0.0"
-hooks = [
-  {args = ["--django"], exclude = "tests/(factories|fixtures)", id = "name-tests-test"},
-  {exclude = ".vscode/settings.json", id = "check-json"},
-  {id = "check-added-large-files"},
-  {id = "check-ast"},
-  {id = "check-builtin-literals"},
-  {id = "check-case-conflict"},
-  {id = "check-docstring-first"},
-  {id = "check-executables-have-shebangs"},
-  {id = "check-merge-conflict"},
-  {id = "check-toml"},
-  {id = "check-yaml"},
-  {id = "debug-statements"},
-  {id = "detect-private-key"}
-]
-
-[[repos]]
-repo = "https://github.com/RobertCraigie/pyright-python"
-rev = "v1.1.407"
-hooks = [
-  {entry = "uv run pyright --project=pyproject.toml", id = "pyright"}
 ]

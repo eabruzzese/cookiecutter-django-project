@@ -3,7 +3,7 @@
 #
 # A base image suitable for all stages.
 #
-FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS base
+FROM ghcr.io/astral-sh/uv:0.13-python3.15-trixie-slim AS base
 
 ARG GIT_COMMIT_HASH
 
@@ -13,8 +13,6 @@ ENV PATH=/opt/venv/bin:$PATH:/root/.local/bin \
     PYTHONFAULTHANDLER=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONHASHSEED=random \
-    PIP_NO_CACHE_DIR=false \
-    PIP_DISABLE_PIP_VERSION_CHECK=false \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
@@ -22,55 +20,43 @@ ENV PATH=/opt/venv/bin:$PATH:/root/.local/bin \
 
 WORKDIR /app
 
+# Installs the PostgreSQL client from the PGDG repository so that its major
+# version matches the server's (pg_dump refuses to dump a newer server).
 RUN --mount=type=cache,target=/var/cache/apt \
     apt-get update \
  && apt-get install --assume-yes --no-install-recommends \
+    ca-certificates \
     curl \
     git \
-    gnupg2 \
-    lsb-release \
     openssh-client \
- && echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
- && curl -fsSL "https://www.postgresql.org/media/keys/ACCC4CF8.asc" | apt-key add - \
+ && install -d /usr/share/postgresql-common/pgdg \
+ && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+    "https://www.postgresql.org/media/keys/ACCC4CF8.asc" \
+ && . /etc/os-release \
+ && printf '%s\n' \
+    "Types: deb" \
+    "URIs: https://apt.postgresql.org/pub/repos/apt" \
+    "Suites: ${VERSION_CODENAME}-pgdg" \
+    "Components: main" \
+    "Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc" \
+    > /etc/apt/sources.list.d/pgdg.sources \
  && apt-get update \
- && apt-get install --assume-yes --no-install-recommends postgresql-client-16 \
- && apt-get remove --assume-yes --no-install-recommends \
-    curl \
-    gnupg2 \
-    lsb-release \
- && rm -rf /var/lib/apt/lists/* \
- && apt-get autoremove --assume-yes \
- && apt-get clean --assume-yes \
- && rm -rf /tmp/*
+ && apt-get install --assume-yes --no-install-recommends postgresql-client-18 \
+ && apt-get purge --assume-yes --auto-remove curl \
+ && rm -rf /var/lib/apt/lists/* /tmp/*
 
 
 ##
 # deps
 #
-# Installs production Python dependencies (no project source).
-#
-# Build tools are installed temporarily for packages with C extensions and
-# removed afterwards to keep the layer small.
+# Installs production Python dependencies (no project source) from the
+# lockfile, so that images match local development exactly.
 #
 FROM base AS deps
 
-COPY pyproject.toml /app/
-RUN --mount=type=cache,target=/var/cache/apt \
-    --mount=type=cache,target=/root/.cache/uv \
-    apt-get update \
- && apt-get install --assume-yes --no-install-recommends \
-    build-essential \
-    libffi-dev \
-    libpq-dev \
- && uv sync --no-dev --no-install-project \
- && apt-get remove --assume-yes --no-install-recommends \
-    build-essential \
-    libffi-dev \
-    libpq-dev \
- && rm -rf /var/lib/apt/lists/* \
- && apt-get autoremove --assume-yes \
- && apt-get clean --assume-yes \
- && rm -rf /tmp/*
+COPY pyproject.toml uv.lock /app/
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-install-project
 
 
 ##
@@ -78,12 +64,10 @@ RUN --mount=type=cache,target=/var/cache/apt \
 #
 # Extends deps with development and testing dependencies (no project source).
 #
-# Dev packages are pure Python, so no build tools are required.
-#
 FROM deps AS dev-deps
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --no-install-project
+    uv sync --locked --no-install-project
 
 
 ##
@@ -107,20 +91,24 @@ EXPOSE 8000
 #
 # An ephemeral image for building the theme.
 #
-FROM node:lts-bullseye-slim AS theme-build
+FROM node:26.15.0-trixie-slim AS theme-build
 
-# Copy the whole project (needed so that Tailwind can scan for its classes in
-# the template files).
+RUN npm install --global pnpm@12.29.0
+
+# Install the theme's dependencies.
+WORKDIR /build/theme
+COPY ./theme/package.json ./theme/pnpm-lock.yaml ./theme/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+
+# Copy the theme source and the project (needed so that Tailwind can scan for
+# its classes in the template files).
+COPY ./theme/src/ ./src/
 COPY ./{{ cookiecutter.package_name }}/ /build/{{ cookiecutter.package_name }}/
 
-# Copy the theme source.
-COPY ./theme/ /build/theme/
-
 # Run the production theme build.
-WORKDIR /build/theme
-RUN yarn --silent run optimize
+RUN pnpm run optimize
 
-ENTRYPOINT ["yarn", "run"]
+ENTRYPOINT ["pnpm", "run"]
 
 
 ##
@@ -173,5 +161,6 @@ FROM prod AS test
 # Swap in the full dev venv, then do a fast project-only sync now that the
 # source is present.
 COPY --from=dev-deps /opt/venv /opt/venv
+COPY pyproject.toml uv.lock /app/
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync
+    uv sync --locked

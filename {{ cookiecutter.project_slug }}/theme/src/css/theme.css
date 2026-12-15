@@ -1,10 +1,25 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+
+/* Scan Django templates and JavaScript files for Tailwind class names. */
+@source "../../../{{ cookiecutter.package_name }}/**/templates/**/*.html";
+@source "../../../{{ cookiecutter.package_name }}/**/static/**/*.js";
+
+@plugin "@tailwindcss/forms";
+@plugin "@tailwindcss/typography";
+
+/* Restore the v3 pointer cursor on buttons. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 /**
  * Global support for the Alpine.js x-cloak attribute.
  *
  * See: https://alpinejs.dev/directives/cloak
  */
-[x-cloak] { display: none !important; }
+[x-cloak] {
+  display: none !important;
+}

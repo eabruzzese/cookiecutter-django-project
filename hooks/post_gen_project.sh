@@ -14,8 +14,11 @@ git init .
 # Install the prek hooks
 uv run prek install -f
 
-# Run the prek hooks
-uv run prek run --all-files
+# Stage everything so that the hooks can see it
+git add --all
+
+# Run the prek hooks, letting fixers settle before the initial commit
+uv run prek run --all-files || { git add --all && uv run prek run --all-files; }
 
 # Make the initial commit
 git add --all

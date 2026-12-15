@@ -76,9 +76,10 @@ services:
   #
   # Builds the theme and watches for changes.
   #
-  # The container mounts two volumes -- one for the theme, and one for the
-  # project -- and will output the compiled theme artifacts into the
-  # appropriate static directory in the project.
+  # The container mounts two volumes -- one for the theme source, and one for
+  # the project -- and will output the compiled theme artifacts into the
+  # appropriate static directory in the project. The theme's dependencies stay
+  # in the image.
   #
   # The intent is to mimic the `COPY --from=theme-build` directive in the `prod`
   # stage of the Dockerfile, while also maintaining the ability to watch for
@@ -89,19 +90,16 @@ services:
     build:
       context: .
       target: theme-build
-    # A TTY is necessary to prevent the watcher from prematurely stopping.
-    tty: true
     # We set increased ulimits to prevent errors related to "too many open
     # files" while watching for theme changes.
     ulimits:
       nofile:
         soft: 4096
         hard: 4096
-    environment:
-      DISABLE_PURGE: 1
     command: watch --output=/build/{{ cookiecutter.package_name }}/static/theme/css/theme.css
     volumes:
-      - .:/build
+      - ./{{ cookiecutter.package_name }}:/build/{{ cookiecutter.package_name }}
+      - ./theme/src:/build/theme/src
 
   ##
   # {{ cookiecutter.project_slug }}
@@ -119,8 +117,8 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
-      rustfs:
-        condition: service_started
+      rustfs-bucket:
+        condition: service_completed_successfully
     ports:
       - 127.0.0.1:8000:8000
 
@@ -136,7 +134,7 @@ services:
         limits:
           cpus: "0.25"
           memory: 1G
-    command: watchmedo auto-restart --directory=./ --pattern=*.py --recursive -- celery --app={{ cookiecutter.package_name }} worker --uid=nobody --gid=nogroup --loglevel=INFO --task-events --without-gossip --without-heartbeat --without-mingle
+    command: watchfiles --filter python "celery --app={{ cookiecutter.package_name }} worker --concurrency=2 --uid=nobody --gid=nogroup --loglevel=INFO --task-events --without-gossip --without-heartbeat --without-mingle" {{ cookiecutter.package_name }}
     depends_on:
       redis:
         condition: service_healthy
@@ -151,7 +149,7 @@ services:
   #
   celery-beat:
     <<: *{{ cookiecutter.project_slug }}
-    command: watchmedo auto-restart --directory=./ --pattern=*.py --recursive -- celery --app {{ cookiecutter.package_name }} beat --loglevel INFO
+    command: watchfiles --filter python "celery --app={{ cookiecutter.package_name }} beat --loglevel=INFO" {{ cookiecutter.package_name }}
     depends_on:
       redis:
         condition: service_healthy
@@ -168,7 +166,7 @@ services:
   #
   postgres:
     <<: *defaults
-    image: postgres:latest
+    image: postgres:18.7
     environment:
       PGUSER: postgres
       POSTGRES_PASSWORD: development-only
@@ -189,7 +187,7 @@ services:
   #
   pgadmin4:
     <<: *defaults
-    image: dpage/pgadmin4:latest
+    image: dpage/pgadmin4:9.20
     entrypoint: |
       /bin/sh -c "
       # Generate a pgpass file for storing the development password.
@@ -214,16 +212,17 @@ services:
   ##
   # redis
   #
-  # A Redis key-value store container to act as the application cache.
+  # A Valkey (BSD-licensed, Redis-compatible) key-value store to act as the
+  # application cache and Celery broker.
   #
   redis:
     <<: *defaults
-    image: redis:latest
-    command: --appendonly yes
+    image: valkey/valkey:9.2.2-alpine
+    command: valkey-server --appendonly yes
     volumes:
       - redis:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 1s
       timeout: 5s
       retries: 30
@@ -235,7 +234,7 @@ services:
   #
   flower:
     <<: *defaults
-    image: mher/flower:latest
+    image: mher/flower:2.2.0
     command: celery --broker=redis://redis:6379/1 flower --port=8888
     depends_on:
       redis:
@@ -252,7 +251,7 @@ services:
   #
   redis-commander:
     <<: *defaults
-    image: ghcr.io/joeferner/redis-commander:latest
+    image: ghcr.io/joeferner/redis-commander:1.0.0
     depends_on:
       redis:
         condition: service_healthy
@@ -271,7 +270,7 @@ services:
   #
   mailpit:
     <<: *defaults
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.35.1
     volumes:
       - mailpit:/data
     ports:
@@ -285,11 +284,14 @@ services:
   ##
   # rustfs
   #
-  # A rustfs container to act as a mock S3 provider in local development.
+  # An S3-compatible store standing in for S3 in local development.
+  #
+  # The console is on http://localhost:9001, with development-only for both
+  # credentials.
   #
   rustfs:
-    image: rustfs/rustfs:latest
-    restart: unless-stopped
+    <<: *defaults
+    image: rustfs/rustfs:1.0.7
     volumes:
       - rustfs:/data
     ports:
@@ -299,32 +301,35 @@ services:
       RUSTFS_ADDRESS: 0.0.0.0:9000
       RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
       RUSTFS_CONSOLE_ENABLE: true
-      RUSTFS_EXTERNAL_ADDRESS: :9000
       RUSTFS_CORS_ALLOWED_ORIGINS: "*"
       RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
       RUSTFS_ACCESS_KEY: development-only
       RUSTFS_SECRET_KEY: development-only
       RUSTFS_OBS_LOG_STDOUT_ENABLED: true
-      RUSTFS_OBS_LOG_STDOUT_LEVEL: info
+      RUSTFS_OBS_LOGGER_LEVEL: info
     healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "curl -f http://localhost:9000/health && curl -f http://localhost:9001/rustfs/console/health"
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
-  rustfs-create-buckets:
-    image: minio/mc:latest
+  ##
+  # rustfs-bucket
+  #
+  # Creates the media bucket if it's missing, then exits.
+  #
+  rustfs-bucket:
+    image: amazon/aws-cli:2.44.0
+    environment:
+      AWS_ACCESS_KEY_ID: development-only
+      AWS_SECRET_ACCESS_KEY: development-only
+      AWS_REGION: us-east-1
+      AWS_ENDPOINT_URL_S3: http://rustfs:9000
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        aws s3api head-bucket --bucket {{ cookiecutter.project_slug }}
+        || aws s3api create-bucket --bucket {{ cookiecutter.project_slug }}
     depends_on:
       rustfs:
         condition: service_healthy
-    entrypoint: >
-      sh -c "
-      mc alias set rustfs http://rustfs:9000 development-only development-only;
-      mc mb --ignore-existing rustfs/{{ cookiecutter.project_slug }};
-      "
-    restart: on-failure:3

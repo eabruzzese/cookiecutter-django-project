@@ -1,3 +1,4 @@
+from debug_toolbar.toolbar import debug_toolbar_urls
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.views.decorators import staff_member_required
@@ -16,9 +17,9 @@ urlpatterns = [
     # NOTE: The django-allauth package does not support namespacing, and so we
     #       must include them in the root URL config.
     path("accounts/", include("allauth.urls")),
-    path("__debug__/", include("debug_toolbar.urls")),
+    *debug_toolbar_urls(),
     re_path(
-        r"healthcheck/?",
+        r"^healthcheck/?$",
         HealthCheckView.as_view(
             checks=[  # optional, default is all but 3rd party checks
                 "health_check.Cache",
@@ -36,5 +37,6 @@ urlpatterns = [
                 ),
             ],
         ),
+        name="health_check",
     ),
 ]

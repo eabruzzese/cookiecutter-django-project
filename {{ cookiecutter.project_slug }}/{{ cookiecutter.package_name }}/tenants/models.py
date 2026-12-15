@@ -14,7 +14,7 @@ class Tenant(TenantMixin):
     # Automatically create the schema when the tenant is created.
     auto_create_schema = True
 
-    domains: models.Manager["Domain"]
+    domains: models.Manager[Domain]
 
 
 class Domain(DomainMixin):
