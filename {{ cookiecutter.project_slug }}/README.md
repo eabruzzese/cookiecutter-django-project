@@ -83,9 +83,9 @@ tenant-scoped app, so flags can be configured independently per tenant.
 
 ### Frontend — [Tailwind CSS](https://tailwindcss.com/) + [HTMX](https://htmx.org/)
 
-Tailwind v3 with forms, typography, aspect-ratio, and line-clamp plugins.
-Compiled via a watch-mode Docker service during development. HTMX support is
-provided via `django-htmx` middleware.
+Tailwind v4 with the forms and typography plugins, managed with pnpm.
+Compiled via a watch-mode Docker service during development. HTMX is served
+and integrated by `django-htmx`.
 
 ### Caching — [Django's Redis cache](https://docs.djangoproject.com/en/6.1/topics/cache/#redis)
 

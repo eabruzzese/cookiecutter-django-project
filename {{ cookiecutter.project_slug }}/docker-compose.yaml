@@ -76,9 +76,10 @@ services:
   #
   # Builds the theme and watches for changes.
   #
-  # The container mounts two volumes -- one for the theme, and one for the
-  # project -- and will output the compiled theme artifacts into the
-  # appropriate static directory in the project.
+  # The container mounts two volumes -- one for the theme source, and one for
+  # the project -- and will output the compiled theme artifacts into the
+  # appropriate static directory in the project. The theme's dependencies stay
+  # in the image.
   #
   # The intent is to mimic the `COPY --from=theme-build` directive in the `prod`
   # stage of the Dockerfile, while also maintaining the ability to watch for
@@ -89,19 +90,16 @@ services:
     build:
       context: .
       target: theme-build
-    # A TTY is necessary to prevent the watcher from prematurely stopping.
-    tty: true
     # We set increased ulimits to prevent errors related to "too many open
     # files" while watching for theme changes.
     ulimits:
       nofile:
         soft: 4096
         hard: 4096
-    environment:
-      DISABLE_PURGE: 1
     command: watch --output=/build/{{ cookiecutter.package_name }}/static/theme/css/theme.css
     volumes:
-      - .:/build
+      - ./{{ cookiecutter.package_name }}:/build/{{ cookiecutter.package_name }}
+      - ./theme/src:/build/theme/src
 
   ##
   # {{ cookiecutter.project_slug }}

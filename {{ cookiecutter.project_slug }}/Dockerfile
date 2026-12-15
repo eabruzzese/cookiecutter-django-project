@@ -91,20 +91,24 @@ EXPOSE 8000
 #
 # An ephemeral image for building the theme.
 #
-FROM node:lts-bullseye-slim AS theme-build
+FROM node:26.15.0-trixie-slim AS theme-build
 
-# Copy the whole project (needed so that Tailwind can scan for its classes in
-# the template files).
+RUN npm install --global pnpm@12.29.0
+
+# Install the theme's dependencies.
+WORKDIR /build/theme
+COPY ./theme/package.json ./theme/pnpm-lock.yaml ./theme/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+
+# Copy the theme source and the project (needed so that Tailwind can scan for
+# its classes in the template files).
+COPY ./theme/src/ ./src/
 COPY ./{{ cookiecutter.package_name }}/ /build/{{ cookiecutter.package_name }}/
 
-# Copy the theme source.
-COPY ./theme/ /build/theme/
-
 # Run the production theme build.
-WORKDIR /build/theme
-RUN yarn --silent run optimize
+RUN pnpm run optimize
 
-ENTRYPOINT ["yarn", "run"]
+ENTRYPOINT ["pnpm", "run"]
 
 
 ##
