@@ -86,8 +86,15 @@ hooks = [
 ]
 
 [[repos]]
-repo = "https://github.com/RobertCraigie/pyright-python"
-rev = "v1.1.407"
+repo = "local"
 hooks = [
-  {entry = "uv run pyright --project=pyproject.toml", id = "pyright"}
+  {
+    id = "basedpyright",
+    name = "basedpyright",
+    entry = "uv run --frozen basedpyright",
+    language = "system",
+    types_or = ["python", "pyi"],
+    pass_filenames = false,
+    require_serial = true
+  }
 ]

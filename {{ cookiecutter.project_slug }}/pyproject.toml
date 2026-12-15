@@ -44,9 +44,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-  "basedpyright>=1.39.4",
-  "celery-stubs>=0.1.3",
-  "django-types>=0.24.0",
+  "basedpyright>=1.40.2",
+  "celery-types>=0.26.0",
+  "django-types>=0.25.0",
   "django-upgrade>=1.30.0",
   "djhtml>=3.0.11",
   "prek>=0.4.0",
@@ -68,20 +68,16 @@ default-groups = "all"
 [tool.uv.build-backend]
 module-root = ""
 
-[tool.pyright]
+[tool.basedpyright]
 exclude = ["**/__pycache__", ".venv/**"]
 typeCheckingMode = "standard"
 
 [tool.pytest]
-
-[tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "{{ cookiecutter.package_name }}.settings"
-addopts = "--verbose"
-asyncio_mode = "auto"
-markers = [
-  "integration: Integration tests"
-]
-testpaths = ["test"]
+addopts = ["--verbose"]
+markers = ["integration: Integration tests"]
+python_files = ["*_tests.py", "test_*.py", "tests.py"]
+strict = true
 
 # See:
 # - https://docs.astral.sh/ruff/configuration/
@@ -127,6 +123,7 @@ classmethod-decorators = [
 
 [tool.ruff.lint.per-file-ignores]
 "**/migrations/**.py" = ["RUF012"]
+"**/{tests.py,test_*.py,*_tests.py}" = ["S101"]
 
 [tool.tomlsort]
 all = true

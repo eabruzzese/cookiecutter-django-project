@@ -119,8 +119,8 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
-      rustfs:
-        condition: service_started
+      rustfs-bucket:
+        condition: service_completed_successfully
     ports:
       - 127.0.0.1:8000:8000
 
@@ -317,14 +317,23 @@ services:
       retries: 3
       start_period: 40s
 
-  rustfs-create-buckets:
-    image: minio/mc:latest
+  ##
+  # rustfs-bucket
+  #
+  # Creates the media bucket if it's missing, then exits.
+  #
+  rustfs-bucket:
+    image: amazon/aws-cli:2.44.0
+    environment:
+      AWS_ACCESS_KEY_ID: development-only
+      AWS_SECRET_ACCESS_KEY: development-only
+      AWS_REGION: us-east-1
+      AWS_ENDPOINT_URL_S3: http://rustfs:9000
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        aws s3api head-bucket --bucket {{ cookiecutter.project_slug }}
+        || aws s3api create-bucket --bucket {{ cookiecutter.project_slug }}
     depends_on:
       rustfs:
         condition: service_healthy
-    entrypoint: >
-      sh -c "
-      mc alias set rustfs http://rustfs:9000 development-only development-only;
-      mc mb --ignore-existing rustfs/{{ cookiecutter.project_slug }};
-      "
-    restart: on-failure:3
