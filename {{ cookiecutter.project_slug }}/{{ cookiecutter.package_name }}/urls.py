@@ -19,7 +19,7 @@ urlpatterns = [
     path("accounts/", include("allauth.urls")),
     *debug_toolbar_urls(),
     re_path(
-        r"healthcheck/?",
+        r"^healthcheck/?$",
         HealthCheckView.as_view(
             checks=[  # optional, default is all but 3rd party checks
                 "health_check.Cache",
@@ -37,5 +37,6 @@ urlpatterns = [
                 ),
             ],
         ),
+        name="health_check",
     ),
 ]

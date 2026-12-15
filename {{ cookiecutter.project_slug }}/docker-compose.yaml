@@ -136,7 +136,7 @@ services:
         limits:
           cpus: "0.25"
           memory: 1G
-    command: watchmedo auto-restart --directory=./ --pattern=*.py --recursive -- celery --app={{ cookiecutter.package_name }} worker --uid=nobody --gid=nogroup --loglevel=INFO --task-events --without-gossip --without-heartbeat --without-mingle
+    command: watchfiles --filter python "celery --app={{ cookiecutter.package_name }} worker --concurrency=2 --uid=nobody --gid=nogroup --loglevel=INFO --task-events --without-gossip --without-heartbeat --without-mingle" {{ cookiecutter.package_name }}
     depends_on:
       redis:
         condition: service_healthy
@@ -151,7 +151,7 @@ services:
   #
   celery-beat:
     <<: *{{ cookiecutter.project_slug }}
-    command: watchmedo auto-restart --directory=./ --pattern=*.py --recursive -- celery --app {{ cookiecutter.package_name }} beat --loglevel INFO
+    command: watchfiles --filter python "celery --app={{ cookiecutter.package_name }} beat --loglevel=INFO" {{ cookiecutter.package_name }}
     depends_on:
       redis:
         condition: service_healthy

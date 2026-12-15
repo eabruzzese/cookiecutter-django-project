@@ -87,9 +87,9 @@ Tailwind v3 with forms, typography, aspect-ratio, and line-clamp plugins.
 Compiled via a watch-mode Docker service during development. HTMX support is
 provided via `django-htmx` middleware.
 
-### Caching — [django-redis](https://github.com/jazzband/django-redis)
+### Caching — [Django's Redis cache](https://docs.djangoproject.com/en/6.1/topics/cache/#redis)
 
-Redis-backed cache with tenant-aware cache keys (via `django-tenants`'s
+Valkey-backed cache with tenant-aware cache keys (via `django-tenants`'s
 `make_key` function) to prevent cross-tenant cache collisions.
 
 ### Additional Infrastructure
