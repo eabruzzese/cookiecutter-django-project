@@ -1,0 +1,6 @@
+# @parcel/watcher's install script only compiles from source when no prebuilt
+# binary exists; the prebuilt one ships as an optional dependency.
+allowBuilds:
+  '@parcel/watcher': false
+
+trustPolicy: no-downgrade

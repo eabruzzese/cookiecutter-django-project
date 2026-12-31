@@ -59,7 +59,7 @@ reCAPTCHA and can be toggled on/off at runtime.
 
 ### Background Tasks — [Celery](https://github.com/celery/celery) + [tenant-schemas-celery](https://github.com/maciej-gol/tenant-schemas-celery)
 
-Celery with a Redis broker and Django database result backend. The app uses a
+Celery with a Valkey broker and Django database result backend. The app uses a
 custom `TenantAwareCeleryApp` so that tasks automatically execute within the
 correct tenant's schema context. Periodic scheduling is handled by
 `django-celery-beat`.
@@ -68,8 +68,8 @@ correct tenant's schema context. Periodic scheduling is handled by
 
 A custom `TenantAwareS3Boto3Storage` backend prefixes all uploads with the
 current tenant's schema name, providing per-tenant isolation in a single S3
-bucket. Local development uses [RustFS](https://github.com/nicholasgasior/rustfs)
-as a MinIO-compatible mock.
+bucket. Local development uses [RustFS](https://github.com/rustfs/rustfs)
+as an S3-compatible stand-in.
 
 ### Dynamic Configuration — [django-constance](https://github.com/jazzband/django-constance)
 
@@ -83,13 +83,13 @@ tenant-scoped app, so flags can be configured independently per tenant.
 
 ### Frontend — [Tailwind CSS](https://tailwindcss.com/) + [HTMX](https://htmx.org/)
 
-Tailwind v3 with forms, typography, aspect-ratio, and line-clamp plugins.
-Compiled via a watch-mode Docker service during development. HTMX support is
-provided via `django-htmx` middleware.
+Tailwind v4 with the forms and typography plugins, managed with pnpm.
+Compiled via a watch-mode Docker service during development. HTMX is served
+and integrated by `django-htmx`.
 
-### Caching — [django-redis](https://github.com/jazzband/django-redis)
+### Caching — [Django's Redis cache](https://docs.djangoproject.com/en/6.1/topics/cache/#redis)
 
-Redis-backed cache with tenant-aware cache keys (via `django-tenants`'s
+Valkey-backed cache with tenant-aware cache keys (via `django-tenants`'s
 `make_key` function) to prevent cross-tenant cache collisions.
 
 ### Additional Infrastructure

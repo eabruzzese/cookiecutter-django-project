@@ -1,4 +1,4 @@
-from django.db import connection
+from django_tenants.utils import get_current_schema_name
 from storages.backends.s3boto3 import S3Boto3Storage
 from storages.utils import safe_join
 
@@ -11,7 +11,7 @@ class TenantAwareS3Boto3Storage(S3Boto3Storage):
     @property
     def location(self) -> str:
         """Return the location, prefixed with the tenant name."""
-        return safe_join(connection.schema_name, self._location)
+        return safe_join(get_current_schema_name(), self._location)
 
     @location.setter
     def location(self, value: str) -> None:
