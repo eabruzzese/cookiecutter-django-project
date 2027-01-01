@@ -91,7 +91,7 @@ EXPOSE 8000
 #
 # An ephemeral image for building the theme.
 #
-FROM node:26.15.0-trixie-slim AS theme-build
+FROM node:26.15.1-trixie-slim AS theme-build
 
 RUN npm install --global pnpm@12.29.0
 
