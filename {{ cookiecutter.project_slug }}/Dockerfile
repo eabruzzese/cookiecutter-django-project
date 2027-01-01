@@ -3,7 +3,7 @@
 #
 # A base image suitable for all stages.
 #
-FROM ghcr.io/astral-sh/uv:0.13-python3.15-trixie-slim AS base
+FROM ghcr.io/astral-sh/uv:0.14-python3.15-trixie-slim AS base
 
 ARG GIT_COMMIT_HASH
 
